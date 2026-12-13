@@ -1,0 +1,57 @@
+name: Build Arhat Engineering APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          gradle-version: '8.9'
+          cache-provider: basic
+
+      - name: Compile Android APK
+        run: |
+          SETTINGS_FILE=$(find . -maxdepth 4 -name 'settings.gradle' | head -n 1)
+          if [ -z "$SETTINGS_FILE" ]; then
+            echo "ERROR: settings.gradle not found. Upload the extracted files from arhat-android-apk-builder.zip to the Code tab first."
+            exit 1
+          fi
+          PROJ_DIR=$(dirname "$SETTINGS_FILE")
+          echo "Building Android project in: $PROJ_DIR"
+          cd "$PROJ_DIR"
+          gradle assembleDebug --no-daemon
+          mkdir -p "$GITHUB_WORKSPACE/release-apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/release-apk/Arhat-Engineering-Studio-v6.1.apk"
+          ls -lh "$GITHUB_WORKSPACE/release-apk/"
+
+      - name: Upload Downloadable APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Arhat-Engineering-Studio-APK
+          path: release-apk/Arhat-Engineering-Studio-v6.1.apk
+          retention-days: 90
+
+      - name: Publish Direct Download Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v6.1-build-${{ github.run_number }}
+          name: Arhat Engineering Studio APK (Build #${{ github.run_number }})
+          files: release-apk/Arhat-Engineering-Studio-v6.1.apk
